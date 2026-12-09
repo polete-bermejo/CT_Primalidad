@@ -37,13 +37,9 @@ unsigned int NumerosMostrados(const EstadoAnimacionEratostenes& estado) {
 }
 
 /** Elige una anchura que permita leer las celdas sin desperdiciar columnas. */
-unsigned int AnchoCelda(bool compacto, unsigned int digitos, Dimensions terminal) {
-    if (!compacto) return 5;
-    const unsigned int ancho_util = static_cast<unsigned int>(AnchoContenidoPantalla(terminal));
-    const unsigned int ancho_con_separacion = digitos + 1;
-    return ancho_util >= ancho_con_separacion * 2
-        ? ancho_con_separacion
-        : digitos;
+unsigned int AnchoCelda(unsigned int digitos) {
+    // Todas las celdas comparten ancho y reservan dos columnas para el borde.
+    return std::max(5u, digitos + 2);
 }
 
 /** Calcula el número de columnas a partir del modo y el ancho disponible. */
@@ -55,7 +51,8 @@ unsigned int Columnas(
         return static_cast<unsigned int>(
             std::clamp(ancho_util / static_cast<int>(ancho_celda), 1, 30));
     }
-    return static_cast<unsigned int>(std::clamp((terminal.dimx - 8) / 7, 1, 30));
+    return static_cast<unsigned int>(std::clamp(
+        (terminal.dimx - 8) / static_cast<int>(ancho_celda), 1, 30));
 }
 
 /** Reserva las filas de controles y leyendas antes de fijar la capacidad de página. */
@@ -68,7 +65,8 @@ unsigned int TamanoPagina(
         const int detalles = terminal.dimy >= 14 ? 3 : 0;
         const int filas_disponibles = std::max(1,
             terminal.dimy - FilasChromeComun(terminal) - controles - detalles);
-        return columnas * static_cast<unsigned int>(std::min(filas_disponibles, 6));
+        // Bloques cortos mantienen las etiquetas legibles en el Ã¡rea compacta.
+        return columnas * static_cast<unsigned int>(std::min(filas_disponibles, 3));
     }
     const int cabecera = (terminal.dimy >= 12 ? 1 : 0) +
         (terminal.dimy >= 10 ? 2 : 0) + 2;
@@ -103,7 +101,7 @@ public:
         const unsigned int mostrados = NumerosMostrados(*estado_);
         const bool compacto = PantallaReducida(terminal);
         const unsigned int digitos = static_cast<unsigned int>(std::to_string(mostrados).size());
-        const unsigned int ancho_celda = AnchoCelda(compacto, digitos, terminal);
+        const unsigned int ancho_celda = AnchoCelda(digitos);
         const unsigned int columnas = Columnas(terminal, ancho_celda);
         const unsigned int tamano_pagina = TamanoPagina(columnas, terminal);
         const unsigned int cantidad_paginas = CantidadPaginas(mostrados, tamano_pagina);
@@ -118,11 +116,8 @@ public:
             Elements celdas;
             for (unsigned int numero = fila;
                  numero < fila + columnas && numero <= ultimo; ++numero) {
-                Element celda = compacto
-                    ? text(std::to_string(numero)) | center |
-                        size(WIDTH, EQUAL, static_cast<int>(ancho_celda))
-                    : text(std::to_string(numero)) | center |
-                        size(WIDTH, EQUAL, 5) | border;
+                Element celda = text(std::to_string(numero)) | center |
+                    size(WIDTH, EQUAL, static_cast<int>(ancho_celda)) | border;
                 if (estado_->calculado && numero < estado_->progreso.compuesto.size()) {
                     // El 1 también se colorea como no primo aunque no pertenezca a la criba.
                     if (numero == 1 || estado_->progreso.compuesto[numero])
@@ -179,7 +174,7 @@ public:
         const unsigned int mostrados = NumerosMostrados(*estado_);
         const bool compacto = PantallaReducida(terminal);
         const unsigned int digitos = static_cast<unsigned int>(std::to_string(mostrados).size());
-        const unsigned int ancho_celda = AnchoCelda(compacto, digitos, terminal);
+        const unsigned int ancho_celda = AnchoCelda(digitos);
         const unsigned int tamano_pagina =
             TamanoPagina(Columnas(terminal, ancho_celda), terminal);
         const unsigned int cantidad_paginas = CantidadPaginas(mostrados, tamano_pagina);
@@ -261,7 +256,7 @@ unsigned int TamanoPaginaCriba(const EstadoAnimacionEratostenes& estado) {
     const unsigned int mostrados = NumerosMostrados(estado);
     const bool compacto = PantallaReducida(terminal);
     const unsigned int digitos = static_cast<unsigned int>(std::to_string(mostrados).size());
-    const unsigned int ancho_celda = AnchoCelda(compacto, digitos, terminal);
+    const unsigned int ancho_celda = AnchoCelda(digitos);
     return TamanoPagina(Columnas(terminal, ancho_celda), terminal);
 }
 

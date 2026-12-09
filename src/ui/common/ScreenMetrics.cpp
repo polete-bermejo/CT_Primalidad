@@ -22,7 +22,9 @@ bool PantallaCompacta(Dimensions terminal) {
 }
 
 bool PantallaReducida(Dimensions terminal) {
-    return PantallaCompacta(terminal) || terminal.dimy < 40;
+    // Las vistas de desarrollo necesitan más margen vertical que el resto de
+    // la interfaz: la cabecera y el resultado reducen mucho el área útil.
+    return PantallaCompacta(terminal) || terminal.dimy < 60;
 }
 
 bool BordePantallaVisible(Dimensions terminal) {

@@ -54,7 +54,7 @@ bool PantallaCompacta(ftxui::Dimensions terminal);
 /**
  * Indica si las vistas deben usar su distribución más reducida.
  * @param terminal Dimensiones actuales del terminal.
- * @return true si es compacta o el alto es menor que 40 filas.
+ * @return true si es compacta o el alto es menor que 60 filas.
  */
 bool PantallaReducida(ftxui::Dimensions terminal);
 
