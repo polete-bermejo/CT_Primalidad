@@ -1,3 +1,7 @@
+/**
+ * @file FermatUI.h
+ * @brief Declara la pantalla para evaluar una ronda del test de Fermat.
+ */
 #ifndef PRIMOS_FERMATUI_H
 #define PRIMOS_FERMATUI_H
 

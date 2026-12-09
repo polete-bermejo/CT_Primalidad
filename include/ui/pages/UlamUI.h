@@ -1,3 +1,7 @@
+/**
+ * @file UlamUI.h
+ * @brief Declara la pantalla interactiva para explorar la espiral de Ulam.
+ */
 #ifndef PRIMOS_ULAMUI_H
 #define PRIMOS_ULAMUI_H
 

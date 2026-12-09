@@ -1,3 +1,7 @@
+/**
+ * @file PrimesUI.h
+ * @brief Declara la pantalla que compara π(x) con la aproximación x/ln(x).
+ */
 #ifndef PRIMOS_PRIMESUI_H
 #define PRIMOS_PRIMESUI_H
 

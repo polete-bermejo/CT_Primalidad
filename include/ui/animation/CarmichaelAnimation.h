@@ -1,5 +1,14 @@
+/**
+ * @file CarmichaelAnimation.h
+ * @brief Datos compartidos y controlador animado del análisis de Carmichael.
+ *
+ * El controlador hace los cálculos por partes y avisa a la pantalla después de
+ * cada base y al terminar. No se encarga de dibujar la pantalla.
+ */
 #ifndef PRIMOS_CARMICHAELANIMATION_H
 #define PRIMOS_CARMICHAELANIMATION_H
+
+#include "../../algorithms/Carmichael.h"
 
 #include <functional>
 #include <memory>
@@ -7,34 +16,23 @@
 #include "ftxui/component/component.hpp"
 
 /**
- * Estado compartido entre la pantalla y la animación de Carmichael.
+ * Datos usados tanto por la pantalla como por la animación de Carmichael.
  *
- * La pantalla inicializa los datos antes de activar la animación y recibe
- * notificaciones cuando se procesa una base o termina el análisis.
+ * La pantalla prepara los datos antes de iniciar la animación y recibe avisos
+ * cuando se comprueba una base y cuando termina el análisis.
  */
 struct EstadoAnimacionCarmichael {
-    unsigned int numero = 561;              ///< Número analizado.
-    unsigned int siguiente_base = 2;         ///< Próxima base candidata.
-    unsigned int base_actual = 0;            ///< Última base coprima procesada.
-    unsigned int bases_totales = 0;           ///< Cantidad de bases coprimas del intervalo.
-    unsigned int bases_revisadas = 0;         ///< Bases coprimas procesadas hasta el momento.
-    unsigned int bases_superadas = 0;         ///< Bases que satisfacen la congruencia de Fermat.
-    unsigned int bases_fallidas = 0;          ///< Bases que no satisfacen la congruencia.
-    unsigned int base_testigo = 0;             ///< Primera base que demuestra el fallo, si existe.
-    unsigned int resto_testigo = 0;            ///< Resto obtenido con la base testigo.
-    unsigned int factor_primo = 0;             ///< Factor usado para identificar que el número es compuesto.
-    bool es_primo = false;                     ///< Indica si el número analizado es primo.
-    bool ultima_superada = false;              ///< Resultado de la última base procesada.
-    bool animando = false;                     ///< Indica si quedan bases por procesar.
-    bool terminado = false;                    ///< Indica si el análisis llegó a su fin.
-    std::function<void()> al_progresar;        ///< Notificación tras procesar una base.
-    std::function<void()> al_terminar;         ///< Notificación al finalizar el análisis.
+    std::shared_ptr<AnalisisCarmichael> analisis;  ///< Análisis que la animación va avanzando.
+    bool animando = false;                         ///< Indica si quedan bases por probar.
+    std::function<void()> al_progresar;            ///< Función que se ejecuta después de comprobar cada base.
+    std::function<void()> al_terminar;             ///< Función que se ejecuta al terminar el análisis.
 };
 
 /**
- * Crea el componente que prueba progresivamente las bases coprimas con el número.
+ * Crea el componente que prueba poco a poco las bases que no comparten divisores
+ * con el número salvo 1.
  * @param estado Estado compartido que la pantalla configura y presenta.
- * @return Componente FTXUI que actualiza el análisis mediante fotogramas.
+ * @return Componente FTXUI que avanza el análisis poco a poco.
  */
 ftxui::Component AnimacionCarmichael(std::shared_ptr<EstadoAnimacionCarmichael> estado);
 

@@ -1,9 +1,24 @@
+/**
+ * @file Ulam.cpp
+ * @brief Construye las coordenadas enteras de la espiral cuadrada de Ulam.
+ *
+ * Los puntos se devuelven en orden numérico, empezando por el 1 en el origen.
+ */
 #include "../../include/algorithms/Ulam.h"
 
 #include <stdexcept>
 #include <string>
 
-/** Coloca cada número siguiendo el recorrido en espiral. */
+/**
+ * Coloca en coordenadas cada entero desde 1 hasta limite.
+ *
+ * El recorrido avanza a la derecha, abajo, izquierda y arriba; cada longitud
+ * de tramo se usa en dos direcciones consecutivas antes de incrementarse.
+ *
+ * @param limite Mayor número que se incluye, entre 1 y 2 000.
+ * @return Un punto por número, en orden ascendente, con el 1 en (0, 0).
+ * @throws std::invalid_argument si limite queda fuera del rango admitido.
+ */
 std::vector<PuntoUlam> ConstruirEspiralUlam(unsigned int limite) {
     constexpr unsigned int limite_maximo = 2'000;
     if (limite == 0 || limite > limite_maximo) {

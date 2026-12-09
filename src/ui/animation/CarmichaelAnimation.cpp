@@ -1,25 +1,34 @@
+/**
+ * @file CarmichaelAnimation.cpp
+ * @brief Avanza poco a poco el análisis de Carmichael y muestra su progreso.
+ *
+ * Acumula el tiempo entre actualizaciones para comprobar bases a un ritmo
+ * estable y avisar una sola vez cuando termina.
+ */
 #include "../../../include/ui/animation/CarmichaelAnimation.h"
-#include "../../../include/algorithms/NumberTheory.h"
 
 #include <chrono>
-#include <numeric>
 #include <utility>
 
 #include "ftxui/component/animation.hpp"
 #include "ftxui/component/component_base.hpp"
+#include "ftxui/dom/elements.hpp"
 
 using namespace ftxui;
 
-/** Componente que procesa progresivamente el análisis de Carmichael. */
+/** Componente que avanza el análisis; otra parte de la pantalla muestra el contenido. */
 class ComponenteAnimacionCarmichael : public ComponentBase {
 public:
     explicit ComponenteAnimacionCarmichael(std::shared_ptr<EstadoAnimacionCarmichael> estado)
         : estado_(std::move(estado)) {}
 
-    /** La pantalla representa el estado compartido; este componente no dibuja contenido. */
-    Element OnRender() override { return text(""); }
+    /** Este componente solo avanza el análisis; la pantalla se encarga de mostrarlo. */
+    Element OnRender() override { return emptyElement(); }
 
-    /** Avanza las bases según el tiempo transcurrido y solicita el siguiente fotograma. */
+    /**
+     * Comprueba bases a intervalos regulares y conserva el tiempo sobrante.
+     * Pide otra actualización solo mientras queden bases por comprobar.
+     */
     void OnAnimation(animation::Params& params) override {
         if (!estado_->animando) return;
         tiempo_transcurrido_ += params.duration();
@@ -31,45 +40,22 @@ public:
         if (estado_->animando) animation::RequestAnimationFrame();
     }
 
-    /** Indica que el componente no participa en el recorrido del foco. */
+    /** El componente controla el cálculo y no necesita responder al teclado. */
     bool Focusable() const override { return false; }
 
 private:
-    /** Procesa la siguiente base coprima o finaliza si ya no quedan bases. */
+    /** Comprueba una base, avisa del avance o termina si no quedan bases. */
     void ProcesarSiguienteBase() {
-        // El test de Fermat solo considera bases coprimas con el número analizado.
-        while (estado_->siguiente_base < estado_->numero &&
-               std::gcd(estado_->siguiente_base, estado_->numero) != 1) {
-            ++estado_->siguiente_base;
-        }
-        if (estado_->siguiente_base >= estado_->numero) {
+        if (!AvanzarAnalisisCarmichael(*estado_->analisis)) {
             Terminar();
             return;
         }
-
-        const unsigned int base = estado_->siguiente_base++;
-        estado_->base_actual = base;
-
-        const unsigned int resto = PotenciaModular(base, estado_->numero - 1, estado_->numero);
-        // Una base supera Fermat exactamente cuando este resto es 1.
-        estado_->ultima_superada = resto == 1;
-        if (estado_->ultima_superada) {
-            ++estado_->bases_superadas;
-        } else {
-            ++estado_->bases_fallidas;
-            if (estado_->base_testigo == 0) {
-                estado_->base_testigo = base;
-                estado_->resto_testigo = resto;
-            }
-        }
-        ++estado_->bases_revisadas;
         if (estado_->al_progresar) estado_->al_progresar();
     }
 
-    /** Detiene la animación y notifica a la pantalla que el análisis ha terminado. */
+    /** Detiene la animación y avisa a la pantalla de que el análisis ha terminado. */
     void Terminar() {
         estado_->animando = false;
-        estado_->terminado = true;
         if (estado_->al_terminar) estado_->al_terminar();
     }
 
@@ -77,7 +63,12 @@ private:
     animation::Duration tiempo_transcurrido_{};
 };
 
-/** Crea el componente que prueba progresivamente las bases coprimas con el número. */
+/**
+ * Crea el componente que prueba poco a poco las bases que no comparten divisores
+ * con el número salvo 1.
+ * @param estado Estado compartido configurado antes de activar la animación.
+ * @return Componente FTXUI que avanza el análisis en cada actualización.
+ */
 Component AnimacionCarmichael(std::shared_ptr<EstadoAnimacionCarmichael> estado) {
     return Make<ComponenteAnimacionCarmichael>(std::move(estado));
 }

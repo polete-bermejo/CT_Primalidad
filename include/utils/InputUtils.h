@@ -1,30 +1,19 @@
+/**
+ * @file InputUtils.h
+ * @brief Conversión estricta de enteros sin signo introducidos como texto.
+ */
 #ifndef PRIMOS_INPUTUTILS_H
 #define PRIMOS_INPUTUTILS_H
 
 #include <string>
 
-/** Estado obtenido al interpretar un entero sin signo desde texto. */
-enum class EstadoEntradaNumerica {
-    Valido,
-    Vacio,
-    Invalido,
-    FueraDeRango,
-};
-
 /**
- * Convierte texto en un entero sin signo.
- * @param texto Texto decimal que se quiere convertir.
- * @param numero Recibe el valor convertido si la conversión tiene éxito.
- * @return true si todo el texto representa un valor válido; false en caso contrario.
+ * Convierte texto decimal estricto en un entero sin signo.
+ * No admite espacios, signos ni caracteres sobrantes.
+ * @param texto Cadena que debe representar por completo un unsigned int decimal.
+ * @param numero Solo se modifica si la conversión tiene éxito.
+ * @return true si la entrada es válida y representable.
  */
 bool ConvertirAEnteroSinSigno(const std::string& texto, unsigned int& numero);
-
-/**
- * Interpreta texto como un entero sin signo e informa del motivo si no es válido.
- * @param texto Texto decimal que se quiere interpretar.
- * @param numero Recibe el valor convertido si la conversión tiene éxito.
- * @return Estado que indica si el texto está vacío, es inválido, excede el rango o es válido.
- */
-EstadoEntradaNumerica AnalizarEnteroSinSigno(const std::string& texto, unsigned int& numero);
 
 #endif //PRIMOS_INPUTUTILS_H

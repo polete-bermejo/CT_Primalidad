@@ -1,113 +1,158 @@
+/**
+ * @file EratosthenesUI.cpp
+ * @brief Configura la criba animada, sus controles y la explicación didáctica.
+ *
+ * La pantalla valida el límite y conecta las notificaciones de la animación
+ * con los mensajes de progreso y la lista final de primos.
+ */
 #include "../../../include/ui/pages/EratosthenesUI.h"
 #include "../../../include/ui/animation/EratosthenesAnimation.h"
+#include "../../../include/ui/animation/AnimationSpeedControl.h"
 #include "../../../include/ui/common/ResultView.h"
 #include "../../../include/ui/common/ExplanationView.h"
 #include "../../../include/ui/common/ScreenLayout.h"
 #include "../../../include/ui/common/InputSection.h"
 #include "../../../include/utils/InputUtils.h"
+#include "../../../include/algorithms/Eratosthenes.h"
 
 #include <memory>
 #include <string>
 #include <exception>
+#include <vector>
 
 #include "ftxui/component/component.hpp"
 
 using namespace ftxui;
 
+namespace {
+constexpr char texto_entrada_invalida[] = "Introduce un número entero sin signo válido.";
+constexpr char texto_sin_primos[] = "No se han encontrado primos.";
+constexpr char texto_criba_en_curso[] = "Criba en curso... Descartando múltiplos del primo ";
+constexpr char texto_punto[] = ".";
+constexpr char titulo_pantalla[] = "Criba de Eratóstenes";
+constexpr char descripcion_pantalla[] =
+    "Obtención de números primos mediante la eliminación de múltiplos.";
+const std::vector<std::string> explicacion = {
+    "1. Escribimos todos los números desde 2 hasta el límite elegido.",
+    "2. Tomamos el primer número que sigue sin tachar: 2. Es primo.",
+    "3. Tachamos sus múltiplos a partir de 2² = 4: 4 = 2 × 2, 6 = 2 × 3, 8 = 2 × 4…",
+    "4. Pasamos al siguiente número sin tachar: 3. Sus múltiplos menores que 3² = 9 ya fueron eliminados por 2. Tachamos 9 = 3 × 3, 12 = 3 × 4, 15 = 3 × 5…",
+    "5. Repetimos con 5, 7 y los siguientes primos. Ya no hace falta seguir después de la raíz cuadrada del límite.",
+    "6. Al terminar, los números todavía verdes no tienen divisores menores; por eso son primos.",
+    "En la cuadrícula, cada operación muestra el primo activo y el cálculo del múltiplo que acaba de tacharse."
+};
+}
 
+/**
+ * Conserva la entrada y el estado visual mientras la pantalla está abierta.
+ * La lógica de marcado se guarda en EstadoAnimacionEratostenes.
+ */
 struct EstadoEratostenes {
-    std::string fin = "200";
-    std::string resultado = "Introduce un límite y pulsa Calcular.";
-    TipoResultado tipo_resultado = TipoResultado::Informacion;
-    std::shared_ptr<EstadoAnimacionEratostenes> animacion;
-    std::shared_ptr<int> seccion_actual = std::make_shared<int>(0);
+    std::string fin = "200";  ///< Límite editable que se convierte antes de iniciar la criba.
+    std::string resultado = MensajeInicialLimite;  ///< Mensaje de progreso o lista final de primos.
+    TipoResultado tipo_resultado = TipoResultado::Informacion;  ///< Estilo del mensaje actual.
+    std::shared_ptr<EstadoAnimacionEratostenes> animacion =
+        std::make_shared<EstadoAnimacionEratostenes>();  ///< Modelo y estado visual del cálculo.
+    std::shared_ptr<int> seccion_actual = std::make_shared<int>(0);  ///< Índice de Teoría/Entrada/Desarrollo.
 };
 
+namespace {
+/**
+ * Reinicia la ejecución y valida el límite antes de iniciar la animación.
+ * Para límites menores que 4 entrega inmediatamente la lista ya calculada.
+ */
+void IniciarCalculo(const std::shared_ptr<EstadoEratostenes>& estado) {
+    auto& anim = *estado->animacion;
+    // Descarta el progreso y el mensaje de la ejecución anterior antes de validar la nueva entrada.
+    anim.animando = false;
+    anim.calculado = false;
+    anim.pagina_actual = 0;
+    anim.paginacion_automatica = true;
+    anim.paso_actual.clear();
+    anim.ultimo_primo = 0;
+    anim.ultimo_multiplo = 0;
+    anim.numero_paso = 0;
+
+    unsigned int fin;
+    if (!ConvertirAEnteroSinSigno(estado->fin, fin)) {
+        estado->resultado = texto_entrada_invalida;
+        estado->tipo_resultado = TipoResultado::Error;
+        return;
+    }
+
+    constexpr unsigned int limite = 1'000;
+    if (fin > limite) {
+        estado->resultado = "El límite de la criba animada es " + std::to_string(limite) + ".";
+        estado->tipo_resultado = TipoResultado::Error;
+        return;
+    }
+
+    try {
+        IniciarCribaEratostenes(anim.progreso, fin);
+        // Para límites hasta 3 no se marca ningún múltiplo; los candidatos iniciales ya son el resultado.
+        anim.calculado = true;
+        anim.animando = fin >= 4;
+        estado->resultado.clear();
+        estado->tipo_resultado = anim.animando ? TipoResultado::Informacion : TipoResultado::Exito;
+        if (!anim.animando) {
+            // La animación no generará un fotograma final, así que completa el estado y notifica aquí.
+            anim.progreso.terminada = true;
+            anim.al_terminar(ObtenerPrimosCriba(anim.progreso));
+        } else {
+            anim.al_cambiar_primo(anim.progreso.primo_actual);
+        }
+        *estado->seccion_actual = 2;
+        animation::RequestAnimationFrame();
+    } catch (const std::exception& e) {
+        estado->resultado = e.what();
+        estado->tipo_resultado = TipoResultado::Error;
+        anim.calculado = false;
+        anim.animando = false;
+    }
+}
+}
+
+/**
+ * Crea la pantalla y conecta las funciones que avisan del progreso y del final.
+ * Las notificaciones usan referencias débiles para no prolongar la vida del estado.
+ */
 Component CrearPantallaEratostenes() {
     auto estado = std::make_shared<EstadoEratostenes>();
-    estado->animacion = std::make_shared<EstadoAnimacionEratostenes>();
-    estado->animacion->al_terminar = [estado](const std::vector<int>& primos) {
-        estado->resultado.clear();
-        for (int primo : primos) {
-            if (!estado->resultado.empty()) estado->resultado += ", ";
-            estado->resultado += std::to_string(primo);
+    // Las notificaciones no prolongan la vida de la pantalla ni retienen estado obsoleto.
+    const std::weak_ptr<EstadoEratostenes> estado_debil = estado;
+    estado->animacion->al_cambiar_primo = [estado_debil](unsigned int primo) {
+        if (const auto estado_actual = estado_debil.lock()) {
+            // El resultado se reutiliza como indicador de qué primo está procesando la animación.
+            estado_actual->resultado = std::string(texto_criba_en_curso) +
+                std::to_string(primo) + texto_punto;
         }
-        if (estado->resultado.empty()) estado->resultado = "No se han encontrado primos.";
-        estado->tipo_resultado = TipoResultado::Exito;
     };
-    auto entrada_fin = Input(&estado->fin, "Límite");
-    auto ejecutar = Button("Calcular", [estado] {
-        constexpr unsigned int limite = 1'000;
-        unsigned int fin;
-        if (!ConvertirAEnteroSinSigno(estado->fin, fin)) {
-            estado->resultado = "Introduce un número entero sin signo válido.";
-            estado->tipo_resultado = TipoResultado::Error;
-            estado->animacion->calculado = false;
-            estado->animacion->animando = false;
-            estado->animacion->compuesto.clear();
-            return;
-        }
-        try {
-            if (fin > limite) {
-                throw std::invalid_argument("El límite de la criba animada es " +
-                    std::to_string(limite) + ".");
+    estado->animacion->al_terminar = [estado_debil](const std::vector<int>& primos) {
+        if (const auto estado_actual = estado_debil.lock()) {
+            // El mismo campo muestra la lista final; el caso vacío necesita un mensaje explícito.
+            estado_actual->resultado.clear();
+            for (int primo : primos) {
+                if (!estado_actual->resultado.empty()) estado_actual->resultado += ", ";
+                estado_actual->resultado += std::to_string(primo);
             }
-            auto& anim = *estado->animacion;
-            anim.limite = fin;
-            // Una nueva ejecución reemplaza por completo las marcas y la posición de la anterior.
-            // El índice del vector representa el número; el 1 se marca aparte porque no es primo.
-            anim.compuesto.assign(fin + 1, false);
-            if (fin >= 1) anim.compuesto[1] = true;
-            anim.primo_actual = 2;
-            anim.multiplo_actual = 0;
-            anim.pagina_actual = 0;
-            anim.algoritmo_terminado = fin < 4;
-            anim.calculado = true;
-            anim.animando = fin >= 4;
-            estado->resultado = anim.animando ? "Criba en curso..." : "";
-            estado->tipo_resultado = anim.animando ? TipoResultado::Informacion : TipoResultado::Exito;
-            if (!anim.animando) {
-                // Si fin < 4 no hay compuestos que marcar; los candidatos entre 2 y fin son primos.
-                std::vector<int> primos;
-                for (unsigned int n = 2; n <= fin; ++n) primos.push_back(static_cast<int>(n));
-                anim.al_terminar(primos);
-            }
-            *estado->seccion_actual = 1;
-            animation::RequestAnimationFrame();
-        } catch (const std::exception& e) {
-            estado->resultado = e.what();
-            estado->tipo_resultado = TipoResultado::Error;
-            estado->animacion->calculado = false;
-            estado->animacion->animando = false;
+            if (estado_actual->resultado.empty()) estado_actual->resultado = texto_sin_primos;
+            estado_actual->tipo_resultado = TipoResultado::Exito;
         }
-    });
-    auto entradas = SeccionEntrada("Datos de entrada", {entrada_fin}, ejecutar);
+    };
+    auto entrada_fin = Input(&estado->fin, EtiquetaLimiteEntrada);
+    auto ejecutar = Button(TextoBotonCalcular, [estado] { IniciarCalculo(estado); });
+    auto entradas = SeccionEntrada(TituloDatosEntrada, {entrada_fin}, ejecutar);
     auto cuadrícula = AnimacionEratostenes(estado->animacion);
-    auto control_velocidad = Slider("Velocidad", &estado->animacion->velocidad, 1, 100, 1);
-    auto controles_desarrollo = Container::Vertical({control_velocidad, cuadrícula});
-    auto desarrollo = Renderer(controles_desarrollo, [estado, control_velocidad, cuadrícula] {
-        return vbox({
-            text("Velocidad: " + std::to_string(estado->animacion->velocidad) + " (1 lenta, 100 rápida)"),
-            control_velocidad->Render(),
-            separator(),
-            cuadrícula->Render()
-        });
-    });
+    auto control_velocidad = ControlVelocidadAnimacion(&estado->animacion->velocidad);
+    auto desarrollo = Container::Vertical({control_velocidad, cuadrícula});
 
     return DisenoPantalla(
-        "Criba de Eratóstenes",
-        "Obtención de números primos mediante la eliminación de múltiplos.",
+        titulo_pantalla,
+        descripcion_pantalla,
         entradas,
-        VistaExplicacion("Fundamento teórico", {
-            "La criba de Eratóstenes encuentra todos los números primos menores o iguales que un límite dado.",
-            "Se enumeran los números desde 2 hasta el límite y se eliminan los múltiplos de cada primo, comenzando por su cuadrado.",
-            "Cada primo p empieza a tachar desde p² porque sus múltiplos menores ya se marcaron con primos anteriores. Por ejemplo, al procesar 3 se empieza por 9: 6 ya se tachó al procesar 2.",
-            "Basta procesar primos hasta la raíz cuadrada del límite: si un número es compuesto, se puede escribir como producto de dos factores. Al menos uno debe ser menor o igual que su raíz cuadrada; si ambos fueran mayores, su producto también sería mayor que el número.",
-            "Por tanto, todo compuesto hasta el límite tiene un divisor primo que ya se procesa antes de llegar a la raíz cuadrada. Si al terminar no ha sido tachado, es primo.",
-            "Los números que quedan sin eliminar son primos."
-        }),
+        VistaExplicacion(TituloExplicacionComun, explicacion),
         desarrollo,
-        Renderer([estado] { return VistaResultado(estado->resultado, estado->tipo_resultado); }),
+        VistaResultadoPaginado(&estado->resultado, &estado->tipo_resultado),
         estado->seccion_actual
     );
 }

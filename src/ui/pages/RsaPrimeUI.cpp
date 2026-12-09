@@ -1,3 +1,9 @@
+/**
+ * @file RsaPrimeUI.cpp
+ * @brief Conecta la entrada de tamaño con el generador educativo de primos RSA.
+ *
+ * Presenta el candidato probable y el recuento de candidatos rechazados.
+ */
 #include "../../../include/ui/pages/RsaPrimeUI.h"
 #include "../../../include/algorithms/RsaPrimeGenerator.h"
 #include "../../../include/utils/InputUtils.h"
@@ -7,51 +13,81 @@
 #include "../../../include/ui/common/ResultView.h"
 #include <memory>
 #include <string>
+#include <vector>
 #include "ftxui/component/component.hpp"
 #include "ftxui/dom/elements.hpp"
 using namespace ftxui;
 
+namespace {
+constexpr unsigned int tamano_inicial = 512;
+constexpr char texto_resultado_inicial[] = "Elige el tamaño y pulsa Generar.";
+constexpr char texto_entrada[] = "Bits";
+constexpr char texto_generar[] = "Generar";
+constexpr char texto_entrada_invalida[] = "Introduce un tamaño válido.";
+constexpr char texto_primo_probable[] = "Primo probable de ";
+constexpr char texto_bits[] = " bits:\n";
+constexpr char texto_candidatos_probados[] = "\nCandidatos probados: ";
+constexpr char texto_descartados_factor[] = " | descartados por factor pequeño: ";
+constexpr char texto_descartados_miller_rabin[] = " | descartados por Miller-Rabin: ";
+constexpr char texto_proceso[] =
+    "\nProceso: impar aleatorio → factores pequeños → 16 rondas Miller-Rabin → candidato aceptado.";
+constexpr char texto_generacion[] = "Generación";
+constexpr char texto_sin_resultado[] = "El resultado de la generación aparecerá aquí.";
+constexpr char titulo_pantalla[] = "Generador de primos tamaño RSA";
+constexpr char descripcion_pantalla[] =
+    "Genera un probable primo aleatorio con el tamaño indicado y contabiliza los candidatos descartados.";
+const std::vector<std::string> explicacion = {
+    "1. Se genera un candidato aleatorio con el bit más significativo activo para conservar el tamaño solicitado.",
+    "2. También se activa el bit menos significativo para que el candidato sea impar.",
+    "3. Se prueban factores pequeños y se descarta el candidato si algún resto es cero.",
+    "4. Los candidatos restantes pasan 16 rondas de Miller-Rabin con bases aleatorias.",
+    "5. Si aparece un testigo compuesto, se rechaza; si ninguna ronda encuentra testigo, se acepta como primo probable.",
+    "El recuento final separa candidatos descartados por factores pequeños y por Miller-Rabin. Este generador es educativo y no sirve para claves RSA reales."
+};
+}
 
+/**
+ * Construye la pantalla educativa para generar y explicar un primo probable.
+ * Al activar el botón, la pantalla espera a que termine la generación.
+ */
 Component CrearPantallaGeneradorRsa() {
-    constexpr unsigned int tamano_inicial = 512;
-    // Los componentes y sus callbacks comparten estos datos durante toda la vida de la pantalla.
+    // Los elementos de la pantalla y sus funciones de aviso usan estos mismos datos.
     auto cantidad_bits = std::make_shared<std::string>(std::to_string(tamano_inicial));
-    auto resultado = std::make_shared<std::string>("Elige el tamaño y pulsa Generar.");
+    auto resultado = std::make_shared<std::string>(texto_resultado_inicial);
     auto tipo_resultado = std::make_shared<TipoResultado>(TipoResultado::Informacion);
     auto seccion = std::make_shared<int>(0);
-    auto entrada = Input(&*cantidad_bits, "Bits (p. ej. 512 o 1024)");
-    auto generar = Button("Generar primo probable", [cantidad_bits, resultado, tipo_resultado, seccion] {
+    auto entrada = Input(&*cantidad_bits, texto_entrada);
+    // El generador se ejecuta al activar el botón y conserva el recuento de candidatos en el resultado.
+    auto generar = Button(texto_generar, [cantidad_bits, resultado, tipo_resultado, seccion] {
         unsigned int tamano;
         if (!ConvertirAEnteroSinSigno(*cantidad_bits, tamano)) {
-            *resultado = "Introduce un tamaño válido.";
+            *resultado = texto_entrada_invalida;
             *tipo_resultado = TipoResultado::Error;
             return;
         }
         try {
             // Los contadores separan los descartes por factores pequeños de los descartes por Miller-Rabin.
-            // La llamada es síncrona: la interfaz no se repinta hasta que termina la generación.
+            // La pantalla no se actualiza hasta que termina la generación.
             const auto generado = GenerarPrimoTamanoRsa(tamano);
-            *resultado = "Primo probable de " + std::to_string(tamano) + " bits:\n" + ConvertirADecimal(generado.primo) +
-                "\nCandidatos probados: " + std::to_string(generado.candidatos_probados) +
-                " | descartados por factor pequeño: " + std::to_string(generado.descartados_por_factor_pequeno) +
-                " | descartados por Miller-Rabin: " + std::to_string(generado.descartados_por_miller_rabin) +
-                "\nMiller-Rabin: 16 rondas.";
+            *resultado = texto_primo_probable + std::to_string(tamano) + texto_bits +
+                generado.primo.convert_to<std::string>() + texto_candidatos_probados +
+                std::to_string(generado.candidatos_probados) + texto_descartados_factor +
+                std::to_string(generado.descartados_por_factor_pequeno) +
+                texto_descartados_miller_rabin +
+                std::to_string(generado.descartados_por_miller_rabin) + texto_proceso;
             *tipo_resultado = TipoResultado::Exito;
-            *seccion = 1;
+            *seccion = 2;
         } catch (const std::exception& error) {
             *resultado = error.what();
             *tipo_resultado = TipoResultado::Error;
         }
     });
-    auto entradas = SeccionEntrada("Generación", {entrada}, generar);
-    auto desarrollo = Renderer([resultado] { return paragraph(*resultado) | flex; });
-    return DisenoPantalla("Generador de primos tamaño RSA",
-        "Genera un probable primo aleatorio con el tamaño indicado y contabiliza los candidatos descartados.",
+    auto entradas = SeccionEntrada(texto_generacion, {entrada}, generar);
+    // El desarrollo principal es estático; el candidato y sus contadores se muestran en el resultado.
+    auto desarrollo = Renderer([] { return text(texto_sin_resultado); });
+    return DisenoPantalla(titulo_pantalla,
+        descripcion_pantalla,
         entradas,
-        VistaExplicacion("Fundamento teórico", {
-            "Se generan candidatos aleatorios con el bit más significativo activo y el bit menos significativo activo, para asegurar el tamaño y que sean impares.",
-            "Primero se descartan candidatos divisibles por primos pequeños; después se aplica Miller-Rabin durante 16 rondas.",
-            "Superar Miller-Rabin indica probable primo, no una demostración matemática absoluta. El generador es educativo y no debe usarse para crear claves RSA reales."
-        }), desarrollo,
-        Renderer([resultado, tipo_resultado] { return VistaResultado(*resultado, *tipo_resultado); }), seccion);
+        VistaExplicacion(TituloExplicacionComun, explicacion), desarrollo,
+        VistaResultadoPaginado(resultado.get(), tipo_resultado.get()), seccion);
 }

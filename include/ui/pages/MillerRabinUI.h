@@ -1,3 +1,7 @@
+/**
+ * @file MillerRabinUI.h
+ * @brief Declara la pantalla para ejecutar y explicar una ronda de Miller-Rabin.
+ */
 #ifndef PRIMOS_MILLERRABINUI_H
 #define PRIMOS_MILLERRABINUI_H
 

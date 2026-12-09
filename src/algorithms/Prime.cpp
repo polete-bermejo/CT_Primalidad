@@ -1,3 +1,9 @@
+/**
+ * @file Prime.cpp
+ * @brief Calcula π(x), la aproximación x/ln(x) y los puntos para el gráfico.
+ *
+ * El recuento acumulado produce la serie completa en una sola pasada.
+ */
 #include "../../include/algorithms/Prime.h"
 #include "../../include/algorithms/Eratosthenes.h"
 
@@ -6,9 +12,19 @@
 #include <string>
 #include <utility>
 
-/** Calcula la cantidad de primos y su diferencia respecto a la aproximación. */
+/**
+ * Calcula π(limite), la aproximación límite/ln(limite) y la serie del gráfico.
+ *
+ * Al recorrer x desde 2, el recuento acumulado construye π(x) sin volver a
+ * buscar desde el principio en la lista de primos. Empezar en 2 evita evaluar
+ * el logaritmo en valores donde la aproximación no está definida.
+ *
+ * @param limite Extremo superior inclusivo, entre 2 y 10 000.
+ * @return Recuento exacto, estimación, diferencia absoluta y puntos para el gráfico.
+ * @throws std::invalid_argument si limite queda fuera del intervalo admitido.
+ */
 ResultadoPrimos CalcularPrimos(unsigned int limite) {
-    constexpr unsigned int limite_maximo = 10'000;
+    constexpr unsigned int limite_maximo = limite_maximo_criba;
     if (limite < 2 || limite > limite_maximo) {
         throw std::invalid_argument("El límite debe estar entre 2 y " +
                                     std::to_string(limite_maximo) + ".");

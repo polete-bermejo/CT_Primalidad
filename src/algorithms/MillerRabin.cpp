@@ -1,3 +1,10 @@
+/**
+ * @file MillerRabin.cpp
+ * @brief Implementa una ronda de Miller-Rabin y registra su cadena de restos.
+ *
+ * La descomposición n-1 = d·2^s permite aplicar los cuadrados sucesivos y
+ * decidir si la base encuentra evidencia concluyente de composición.
+ */
 #include "../../include/algorithms/MillerRabin.h"
 #include "../../include/algorithms/NumberTheory.h"
 
@@ -10,7 +17,11 @@
 // d y s cumplen n - 1 = d * 2^s.
 using Descomposicion = std::pair<unsigned int, unsigned int>;
 
-// Separa n - 1 en un número impar y una potencia de 2.
+/**
+ * Escribe n - 1 como d·2^s, con d impar.
+ * @param n Número mayor que 1.
+ * @return El par (d, s) usado para construir la cadena de cuadrados.
+ */
 static Descomposicion DescomponerNMenosUno(unsigned int n) {
     unsigned int d = n - 1;
     unsigned int s = 0;
@@ -21,21 +32,34 @@ static Descomposicion DescomponerNMenosUno(unsigned int n) {
     return {d, s};
 }
 
+/**
+ * Añade a la explicación el motivo por el que termina la ronda.
+ * @param resultado Clasificación de esta base para n.
+ * @param explicacion Motivo mostrado al usuario.
+ * @param pasos Recibe el paso final.
+ * @return El mismo resultado, para simplificar los retornos tempranos.
+ */
 static ResultadoMillerRabin FinalizarRonda(ResultadoMillerRabin resultado, const std::string& explicacion,
                                         std::vector<PasoExplicativo>& pasos) {
     pasos.push_back({explicacion, TipoPaso::Texto});
     return resultado;
 }
-/** Ejecuta una ronda y descarta los pasos detallados. */
-ResultadoMillerRabin MillerRabin(unsigned int n, unsigned int base) {
-    std::vector<PasoExplicativo> pasos;
-    return MillerRabin(n, base, pasos);
-}
-
-/** Ejecuta una ronda y guarda su explicación en pasos. */
+/**
+ * Ejecuta una ronda y registra la descomposición y la cadena de restos.
+ *
+ * Para n=2 o n=3 no se necesita la base; los pares mayores que 2 se clasifican
+ * antes de validarla. Una base con divisor común con n basta para concluir
+ * que n es compuesto.
+ *
+ * @param n Número que se analizará; debe estar entre 2 y 10 000.
+ * @param base Base utilizada, entre 2 y n-2 para los impares mayores que 3.
+ * @param pasos Se limpia y se reemplaza por la explicación de esta ronda.
+ * @return Compuesto si se encuentra evidencia concluyente; SuperaRonda en caso contrario.
+ * @throws std::invalid_argument si n está fuera del rango o la base no es válida.
+ */
 ResultadoMillerRabin MillerRabin(unsigned int n, unsigned int base,
                                  std::vector<PasoExplicativo>& pasos) {
-    constexpr unsigned int limite = 10'000;
+    constexpr unsigned int limite = limite_pruebas_primalidad;
     pasos.clear();
     if (n > limite)
         throw std::invalid_argument("El test de Miller-Rabin está limitado a n ≤ " +
@@ -51,7 +75,7 @@ ResultadoMillerRabin MillerRabin(unsigned int n, unsigned int base,
     if (base < 2 || base > n - 2)
         throw std::invalid_argument("La base debe estar entre 2 y n - 2.");
 
-    // La base debe ser coprima con n para poder usar el test.
+    // La base no debe compartir divisores con n salvo el 1 para poder usar el test.
     pasos.push_back({"Base utilizada en esta ronda: " + std::to_string(base),
                      TipoPaso::Encabezado});
     if (std::gcd(base, n) != 1)

@@ -1,3 +1,7 @@
+/**
+ * @file EratosthenesUI.h
+ * @brief Declara la pantalla de la criba animada de Eratóstenes.
+ */
 #ifndef PRIMOS_ERATOSTHENESUI_H
 #define PRIMOS_ERATOSTHENESUI_H
 
